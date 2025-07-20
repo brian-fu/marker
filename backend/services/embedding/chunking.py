@@ -138,17 +138,3 @@ class NoteClusterer:
     
     def get_doc_name(self, file_path:str) -> str:
         return file_path.split('/')[-1]
-
-
-if __name__ == "__main__":
-    # Hardcode your PDF path and document name here
-    pdf_path = "backend/services/sample_pdf.pdf"
-    document_name = "Sample Document"
-
-    clusterer = NoteClusterer()
-    chunks = clusterer.process_pdf(pdf_path)
-
-    print(f"Total chunks: {len(chunks)}")
-    for i, chunk in enumerate(chunks, 1):
-        print(f"\nChunk {i}:")
-        print(chunk)

@@ -1,60 +1,23 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
-/frontend/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-
-# testing
-/coverage
-
-# next.js
-/frontend/.next/
-/out/
-
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env*
-
-# vercel
-.vercel
-
-# typescript
+# Local dependencies and build output
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
 *.tsbuildinfo
-next-env.d.ts
-
-/backend/venv
-backend/env/
-/backend/output
-
-/node_modules/.bin
-/node_modules
-package.json
-package-lock.json
-/backend/services/embedding/__pycache__/*
-/backend/services/embedding/__pycache__/*
-/backend/services/__pycache__/*
-backend/utils/__pycache__/
-backend/services/__pycache__/
+.venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+coverage/
 
-hackthe6ix-466406-7b5adc843d9c.json
-
+# Local credentials and generated files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+backend/output/
+*.log
+.DS_Store
+.vercel/
