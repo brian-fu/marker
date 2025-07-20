@@ -1,7 +1,6 @@
 import faiss 
 import twelvelabs
 import numpy as np
-import os
 import traceback
 
 from langchain_core.documents import Document
@@ -40,7 +39,7 @@ class FAISS_INDEX:
     def get_video_name(self, file_path:str): 
         return file_path.split('/')[-1]
 
-    def add_video_chunks_to_index(self, segements: list[twelvelabs.models.embed.SegmentEmbedding], file_path:str):
+    def add_video_chunks_to_index(self, segements: list[twelvelabs.models.embed.SegmentEmbedding], file_path:str, file_name:str):
         try: 
             print(segements)
             for i in range(len(segements)):
@@ -48,12 +47,10 @@ class FAISS_INDEX:
                 start = embedding_object.start_offset_sec
                 end = embedding_object.end_offset_sec
                 embeddings = embedding_object.embeddings_float
-                doc_name = self.get_video_name(file_path=file_path)
-
-                document = self.format_video(start, end, doc_name, i)
+                document = self.format_video(start, end, file_name, i)
                 self.faiss_index.add(np.array([embeddings], dtype=np.float32))
     
-                doc_id = f'audio_segement_{i}'
+                doc_id = f'{file_path}_audio_segment_{i}'
                 self.docstore._dict[doc_id] = document
                 self.index_to_docstore_id[self.faiss_index.ntotal - 1] = doc_id
             print(f'Sucessfully added {len(segements)} audio segements to index')
@@ -71,11 +68,11 @@ class FAISS_INDEX:
         document_chunks = [Document(**chunk) for chunk in chunks]
         self.vector_store.add_documents(documents=document_chunks, ids=ids)
     
-    def search(self, query:str, doc_name:str, most_similar:bool=False) -> Document | list[Document]:
+    def search(self, query:str, doc_name:str | None = None, most_similar:bool=False) -> Document | list[Document]:
         results = self.vector_store.similarity_search(
             query=query,
             k=self.k_results,
-            filter={"document_name": doc_name},
+            filter={"document_name": doc_name} if doc_name else None,
         )
 
         if most_similar:
@@ -86,37 +83,3 @@ class FAISS_INDEX:
     
     def delete(self, ids:list[str]):
         self.vector_store.delete(ids=ids)
-
-if __name__ == '__main__':
-    # use case 
-
-    #### videos ######
-    if __name__ == "__main__":
-        import requests
-
-        api_key = "tlk_2AEMGCH2V8PG6W2YNRK9A30KDFXS"
-        url = "https://api.twelvelabs.io/v1.3/engines"
-        headers = {"x-api-key": api_key}
-
-        response = requests.get(url, headers=headers)
-        engines = response.json()
-
-        for engine in engines:
-            print(f"Name: {engine['name']}, ID: {engine['id']}, Type: {engine['type']}")
-
-    #### text ####
-    # text_chunker = NoteClusterer()
-    # test_index = FAISS_INDEX()
-    # file_path = 'backend/services/sample_pdf.pdf'
-    # chunks = text_chunker.process_pdf(file_path=file_path)
-
-    # doc_name = text_chunker.get_doc_name(file_path=file_path)
-    # test_index.add_text_chunks_to_index(chunks=chunks)
-    # print(test_index.search(query='what awards are mentioned'), doc_name)
-
-
-
-
-
-
-

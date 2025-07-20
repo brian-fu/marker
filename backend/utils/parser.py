@@ -7,12 +7,9 @@ import tempfile
 from datetime import datetime
 from google.oauth2 import service_account
 from google.cloud import vision 
-from pdf2image import convert_from_bytes, convert_from_path
+from pdf2image import convert_from_bytes
 from dotenv import load_dotenv
 from PIL import Image
-from .gemini_client import GeminiClient
-from services.embedding.faiss_langchain_indexing import FAISS_INDEX
-from langchain_core.documents import Document
 
 load_dotenv(override=True)
 
@@ -25,36 +22,7 @@ class Parser:
         self.client = vision.ImageAnnotatorClient(credentials=credentials)
         self.gClient = gClient
         
-        '''
-        self.data = {
-            "id": {
-                "file_name": "name",
-                "id": "random_id",
-                "file_type": "video" or "pdf" or "png",
-                "size": "size_in_bytes",
-                "uploaded_at": "date_uploaded",
-                "temp_path": "path_to_temp_file",  # Only for pdfs and videos
-                "text_summary": "full_text" or "video_summary", 
-                "file_usage": "notes" or "worksheet" or "video",
-                "video_bytes"(?): "video_bytes",
-                "pages"(?): [
-                "pages": [
-                    {
-                        "image": "base64_encoded_image",
-                        "dimensions": (width, height),
-                        "text_blocks": [
-                            {
-                                "bounding_box": [(x, y), (x, y), (x, y), (x, y)],
-                                "text": "text"
-                            }
-                        ],
-                    }
-                ]
-            }
-        }
-        '''
         self.data = {}
-        self.indexer = FAISS_INDEX()
     
     def generate_random_id(self):
         id = ''.join(random.choices(string.ascii_letters + string.digits, k=10))
@@ -203,13 +171,6 @@ class Parser:
         
         return file_id
     
-    def upload_test(self, file_path, file_name):
-        images = convert_from_path(file_path, dpi=300)[:1]
-        if len(images) > 5:
-            raise ValueError("PDF must have less than 5 pages")
-        
-        return self.extract_text(images, file_name)
-
     def save_temp_pdf(self, pdf_bytes):
         temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
         temp_file.write(pdf_bytes)
@@ -225,41 +186,3 @@ class Parser:
         temp_path = temp_file.name
         temp_file.close()
         return temp_path
-    
-    def find_bounding_box(self, filtered_name, similar_result: Document):
-        query = similar_result['page_content']
-        return self.indexer.search(query=query, doc_name=filtered_name, most_similar=True)['metadata']['bounding_box']
-
-    def create_blocked_embeddings(self, file_blocks:list[dict], filtered_name):
-        """
-        file name should be a filtered name to sift through the documents only with a bounding box
-        """
-        try: 
-            chunks = []
-            for block in file_blocks:
-                text = block.get('text_blocks')['text']
-                bounding_box = block.get('text_blocks')['bounding_box']
-                file_name = block.get('file_name')
-
-                chunk = {
-                    "page_content": text,
-                    "metadata": {
-                        "filtered_name": filtered_name,
-                        "bounding_box": bounding_box
-                    }
-                }
-
-                chunks.append(chunk)
-            
-            self.indexer.add_text_chunks_to_index(chunks=chunks, file_path=file_name)
-        except Exception as e:
-            return e
-
-
-# use case for embeddings 
-# 1. create the embeddings for the blocked chunks 
-# 2. find the bounidng box -> creates a semantic search between the texts, returns the bounding box 
-
-
-
-

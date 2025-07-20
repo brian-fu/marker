@@ -9,23 +9,16 @@ from services.embedding.chunking import NoteClusterer
 from services.embedding.faiss_langchain_indexing import FAISS_INDEX as FAISSIndexer
 from services.embedding.twelvelabs_embedding import TwelveLabsEmbeddings
 from services.embedding.video_summary import VideoSummarizer
-from services.embedding.video_summary import VideoSummarizer
 
-# Load environment variables
-load_dotenv(override=True)
 # Load environment variables
 load_dotenv(override=True)
 
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes
 gemini = GeminiService()
-gemini = GeminiService()
 
 # Initialize the PDF parser
 file_parser = Parser(gemini.client)
-
-# Bounding box chunks filter name
-filter_name = 'bounding_block_name'
 
 ALLOWED_EXTENSIONS = {'pdf', 'png'}
 
@@ -33,7 +26,6 @@ ALLOWED_EXTENSIONS = {'pdf', 'png'}
 text_chunker = NoteClusterer()
 faiss_index = FAISSIndexer()
 embedder = TwelveLabsEmbeddings()
-video_summarizer = VideoSummarizer(api_key=os.environ.get("TWELVE_LABS_API"))
 video_summarizer = VideoSummarizer(api_key=os.environ.get("TWELVE_LABS_API"))
 
 def get_file_extension(filename):
@@ -126,6 +118,7 @@ def get_file():
             'size': f'{round(file_data["size"] / 1024 / 1024, 2)} MB',
             'uploaded_at': file_data['uploaded_at'],
             'data': file_data['pages'],
+            'text_summary': file_data.get('text_summary'),
         }), 200
         
     except ValueError as e:
@@ -169,14 +162,15 @@ def upload_notes():
 
         chunks = text_chunker.process_pdf(file_path=file_path)
 
-        # create bounded box chunks 
-        file_parser.create_blocked_embeddings(file_blocks=chunks, filtered_name=filter_name)
-        
+        for chunk in chunks:
+            chunk['metadata']['document_name'] = file_name
+
         full_text = ""
         for chunk in chunks:
-            full_text += chunk['page_text'] + " "
-        faiss_index.add_text_chunks_to_index(chunks=chunks)
+            full_text += chunk['page_content'] + " "
+        faiss_index.add_text_chunks_to_index(chunks=chunks, file_path=file_path)
         file_data = file_parser.get_file(file_id)
+        file_data['text_summary'] = full_text.strip()
 
         return jsonify({
             'success': True,
@@ -228,14 +222,13 @@ def upload_video():
         file_path = file_data['temp_path']
 
         # CHUNK
-        doc_name = faiss_index.get_video_name(file_path=file_path)
         chunk_embeddings = embedder.embed_video(video=file_path)
-        faiss_index.add_video_chunks_to_index(chunk_embeddings, file_path)
+        faiss_index.add_video_chunks_to_index(chunk_embeddings, file_path, file_name)
 
         # Summarize video
         video_summary_id = video_summarizer.create_task(file_path)
-        video_summary_id.wait_until_ready()
         video_summary = video_summarizer.summarize_video(video_summary_id)
+        file_data['text_summary'] = video_summary
 
 
         return jsonify({
@@ -276,7 +269,6 @@ def get_all_files():
             for file in files
         ]
 
-        print(*files)
         print(*files)
 
         return jsonify({
@@ -359,26 +351,25 @@ def search_embeddings():
         data = request.get_json()
         query = data['query']
         file_id = data['file_id']
-        file_data = file_parser.get_file(file_id)
-        file_name = file_data['file_name']
+        file_parser.get_file(file_id)
 
-        documents = faiss_index.search(query=query, file_name=file_name)
+        documents = faiss_index.search(query=query)
         data = [] 
         for document in documents:
-            for key in file_parser.data.keys():
-                if file_parser.data[key]["file_name"] == document.metadata["document_name"]:
-                    document_id = key
-                    break
+            document_id = next((key for key, value in file_parser.data.items()
+                                if value['file_name'] == document.metadata['document_name']), None)
+            if document_id is None:
+                continue
                 
             if document.metadata['type'] != 'video':
-                document.metadata['bound_box'] = file_parser.find_bounding_box(filtered_name=filter_name, similar_result=document)
-                data.append({"file_name": document.metadata["document_name"], "file_id": document_id, "bound_box": document.metadata["bound_box"]})
+                data.append({"file_name": document.metadata["document_name"], "file_id": document_id,
+                             "bound_box": document.metadata.get("bound_box")})
             else:
                 data.append({"file_name": document.metadata["document_name"], "file_id": document_id, "start_time": document.metadata["start_time"], "end_time": document.metadata["end_time"]})
 
-        return jsonify({"sucecss": True, "query": query, "results": data})
+        return jsonify({"success": True, "query": query, "results": data})
     except Exception as e:
-        return jsonify({"eroor": e}), 500
+        return jsonify({"error": str(e)}), 500
 
 @app.route('/get_video_bytes', methods=['POST'])
 def get_video_bytes():
