@@ -1,4 +1,5 @@
 'use client';
+/* eslint-disable @next/next/no-img-element -- Worksheet previews are OCR data URLs. */
 
 import { useState, useEffect } from 'react';
 import { use } from 'react';
@@ -23,37 +24,20 @@ interface FileData {
     data: PageData[];
 }
 
-interface RelatedContent {
-    id: string;
-    type: 'video' | 'note';
-    title: string;
-    timestamp?: string;
-    description: string;
-    thumbnail: string;
-}
-
-interface Problem {
-    id: string;
-    number: number;
-    text: string;
-    relatedContent: RelatedContent[];
-}
-
 interface SearchResult {
-    id: string;
+    file_id: string;
+    file_name: string;
     start_time?: number;
     end_time?: number;
-    bound_box?: any[];
+    bound_box?: [number, number][];
 }
 
 export default function Workspace({ params }: { params: Promise<{ id: string }> }) {
-    const [selectedProblem, setSelectedProblem] = useState<Problem | null>(null);
     const [currentPage, setCurrentPage] = useState(0);
     const [fileData, setFileData] = useState<FileData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [clickedBlock, setClickedBlock] = useState<number>(-1);
-    const [imageRef, setImageRef] = useState<HTMLImageElement | null>(null);
     const resolvedParams = use(params);
     const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
 
@@ -88,10 +72,6 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
         fetchFileData();
     }, [resolvedParams.id]);
 
-    const handleProblemClick = (problem: Problem) => {
-        setSelectedProblem(problem);
-    };
-
     const handleBlockClick = async (blockIndex: number) => {
     setClickedBlock(blockIndex);
 
@@ -116,14 +96,12 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
         }
 
         const data = await response.json();
-        setSearchResults(data.data); // Store it for display
+        setSearchResults(data.results ?? []);
 
     } catch (err) {
         console.error("Error sending block text:", err);
     }
 };
-
-   };
 
     // Calculate relative positions for the interactive elements
     const getBlockStyle = (boundingBox: [number, number][], imageDimensions: [number, number]) => {
@@ -244,7 +222,6 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
                                 {/* Image Container with Interactive Elements */}
                                 <div className="relative inline-block">
                                     <img
-                                        ref={setImageRef}
                                         src={`data:image/png;base64,${currentPageData.image}`}
                                         alt={`Page ${currentPage + 1}`}
                                         className="max-w-full h-auto"
@@ -282,8 +259,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
                             {searchResults.map((block, index) => (
                                 <div
                                     key={index}
-                                    className={`p-3 rounded-lg border cursor-pointer transition-all border-primary/20 hover:border-primary/40`}
-                                    onClick={() => handleBlockClick(block.id)}
+                                    className="p-3 rounded-lg border border-primary/20"
                                 >
                                     <div className="flex items-start space-x-2">
                                         <div className={`w-4 h-4 rounded-full flex-shrink-0 mt-1 bg-primary/20`}></div>
@@ -291,16 +267,14 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
                                             <p className="text-lg text-foreground/80 mt-1">
                                                 {block.file_name}
                                             </p>
-                                            { block.start && block.end &&
+                                            {block.start_time !== undefined && block.end_time !== undefined &&
                                                 <p className="text-sm text-foreground/50 leading-relaxed">
-                                                    {block.start} to {block.end}
+                                                    {block.start_time} to {block.end_time}
                                                 </p>
                                             }
-                                            <button
-                                                className="px-3 py-1 rounded bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-                                            >
-                                                View
-                                            </button>
+                                            <Link href="/dashboard" className="inline-block px-3 py-1 rounded bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
+                                                Open in dashboard
+                                            </Link>
                                         </div>
                                     </div>
                                 </div>
@@ -311,4 +285,4 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
             </div>
         </div>
     );
-} 
+}

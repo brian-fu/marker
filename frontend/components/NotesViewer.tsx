@@ -1,20 +1,9 @@
 'use client';
+/* eslint-disable @next/next/no-img-element -- Note previews are OCR data URLs. */
 
 interface NotesViewerProps {
-    data: FileData[];
+    data: { image: string }[];
     isLoading: boolean;
-}
-
-interface FileData {
-    success: boolean;
-    file_id: string;
-    file_name: string;
-    file_type: string;
-    size: string;
-    uploaded_at: string;
-    data: any[];
-    text_summary?: string;
-    file_usage?: string;
 }
 
 export default function NotesViewer({ data, isLoading }: NotesViewerProps) {
@@ -38,7 +27,7 @@ export default function NotesViewer({ data, isLoading }: NotesViewerProps) {
 
     return (
         <div className="space-y-4">
-            {data.map((page: any, index: number) => (
+            {data.map((page, index) => (
                 <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                     <div className="flex items-center justify-between mb-3">
                         <h3 className="text-sm font-medium text-gray-700">Page {index + 1}</h3>
@@ -56,4 +45,4 @@ export default function NotesViewer({ data, isLoading }: NotesViewerProps) {
             ))}
         </div>
     );
-} 
+}

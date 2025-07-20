@@ -12,7 +12,7 @@ interface FileData {
     file_type: string;
     size: string;
     uploaded_at: string;
-    data: any[];
+    data: { image: string }[];
     text_summary?: string;
     file_usage?: string;
     video_bytes?: string;
